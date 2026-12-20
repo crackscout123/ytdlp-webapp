@@ -1,0 +1,7 @@
+services:
+  ytdlp-webapp:
+    build: .
+    container_name: ytdlp-webapp
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

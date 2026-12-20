@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MP4 Downloader</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f1115;color:#e6e6e6;max-width:640px;margin:40px auto;padding:0 16px}
+  h1{font-size:1.4rem}
+  input,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #333;background:#1a1d24;color:inherit}
+  #url{width:100%;box-sizing:border-box;margin-bottom:8px}
+  button{cursor:pointer;background:#3b82f6;border:0;color:#fff}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .card{background:#1a1d24;border-radius:10px;padding:14px;margin-top:16px}
+  .card img{max-width:100%;border-radius:8px}
+  label.q{display:flex;justify-content:space-between;padding:10px;border:1px solid #333;border-radius:8px;margin:8px 0;cursor:pointer}
+  label.q.off{opacity:.4;cursor:not-allowed}
+  .err{color:#f87171;margin-top:12px}
+  .muted{color:#9aa0aa;font-size:.85rem}
+</style>
+</head>
+<body>
+<h1>MP4 Downloader</h1>
+<input id="url" placeholder="Video-URL einfuegen (kein YouTube)">
+<button id="check">Pruefen</button>
+<div id="err" class="err"></div>
+<div id="result" class="card" hidden>
+  <img id="thumb" alt="">
+  <h3 id="title"></h3>
+  <div id="qualities"></div>
+  <button id="dl">Herunterladen</button>
+  <div class="muted">Groessen mit ~ sind Schaetzungen.</div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const fmtSize = b => b ? (b >= 1073741824 ? (b/1073741824).toFixed(2)+' GB' : (b/1048576).toFixed(1)+' MB') : 'unbekannt';
+
+$('check').onclick = async () => {
+  $('err').textContent = ''; $('result').hidden = true;
+  const url = $('url').value.trim();
+  if (!url) return;
+  $('check').disabled = true; $('check').textContent = 'Lade...';
+  try {
+    const r = await fetch('/api/info', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({url})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Fehler');
+    $('title').textContent = d.title || '';
+    $('thumb').src = d.thumbnail || ''; $('thumb').hidden = !d.thumbnail;
+    const box = $('qualities'); box.innerHTML = '';
+    let first = true;
+    d.qualities.forEach(q => {
+      const l = document.createElement('label');
+      l.className = 'q' + (q.available ? '' : ' off');
+      const real = q.available && q.actual_height !== q.height ? ` (max. ${q.actual_height}p)` : '';
+      const size = q.available ? (q.estimated ? '~' : '') + fmtSize(q.size) : 'nicht verfuegbar';
+      l.innerHTML = `<span><input type="radio" name="q" value="${q.height}" ${q.available ? '' : 'disabled'} ${q.available && first ? 'checked' : ''}> ${q.height}p${real}</span><span>${size}</span>`;
+      if (q.available) first = false;
+      box.appendChild(l);
+    });
+    $('dl').disabled = first;
+    $('result').hidden = false;
+  } catch (e) { $('err').textContent = e.message; }
+  $('check').disabled = false; $('check').textContent = 'Pruefen';
+};
+
+$('dl').onclick = () => {
+  const q = document.querySelector('input[name=q]:checked');
+  if (!q) return;
+  window.location = '/api/download?height=' + q.value + '&url=' + encodeURIComponent($('url').value.trim());
+};
+</script>
+</body>
+</html>
